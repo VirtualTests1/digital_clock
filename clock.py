@@ -50,13 +50,40 @@ class DigitalClock:
         self.update_day()
         
     def setup_ui(self):
-        self.time_label = Label(
-            self.root,
+        self.time_container = Frame(self.root, bg='black')
+        self.time_container.pack(anchor='center', expand=True)
+        
+        self.hours_minutes_label = Label(
+            self.time_container,
             font=(self.current_font, 80),
             background="black",
             foreground="cyan"
         )
-        self.time_label.pack(anchor='center', expand=True, fill=BOTH)
+        self.hours_minutes_label.pack(side=LEFT)
+        
+        self.seconds_label = Label(
+            self.time_container,
+            font=(self.current_font, 80),
+            background="black",
+            foreground="cyan"
+        )
+        self.seconds_label.pack(side=LEFT)
+        
+        self.milliseconds_label = Label(
+            self.time_container,
+            font=(self.current_font, 80),
+            background="black",
+            foreground="cyan"
+        )
+        self.milliseconds_label.pack(side=LEFT)
+        
+        self.ampm_label = Label(
+            self.time_container,
+            font=(self.current_font, 40),
+            background="black",
+            foreground="cyan"
+        )
+        self.ampm_label.pack(side=LEFT, padx=10)
         
         self.date_label = Label(
             self.root,
@@ -302,6 +329,7 @@ class DigitalClock:
         )
         
         self.root.bind("<Button-3>", self.show_context_menu)
+        self.root.bind("<Escape>", self.exit_fullscreen)
         
     def show_context_menu(self, event):
         try:
@@ -321,30 +349,29 @@ class DigitalClock:
         current_seconds = now.second
         
         if self.time_format_24h:
-            time_format = '%H:%M'
+            hours_minutes_str = now.strftime('%H:%M')
         else:
-            time_format = '%I:%M'
+            hours_minutes_str = now.strftime('%I:%M')
             
-        time_str = now.strftime(time_format)
+        seconds_str = now.strftime(':%S') if self.show_seconds else ''
         
-        if self.show_seconds:
-            seconds_str = now.strftime(':%S')
-            time_str += seconds_str
-            
+        milliseconds_str = ''
         if self.show_milliseconds:
             ms = int(now.microsecond / 1000)
-            time_str += f'.{ms:03d}'
+            milliseconds_str = f'.{ms:03d}'
             
-        if not self.time_format_24h:
-            time_str += ' ' + now.strftime('%p')
-            
+        ampm_str = now.strftime('%p') if not self.time_format_24h else ''
+        
         if self.dynamic_effect == "gradient":
             self.color_phase += 0.01
             if self.color_phase >= 1.0:
                 self.color_phase = 0.0
             r, g, b = colorsys.hsv_to_rgb(self.color_phase, 1, 1)
             color = f'#{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}'
-            self.time_label.config(foreground=color)
+            self.hours_minutes_label.config(foreground=color)
+            self.seconds_label.config(foreground=color)
+            self.milliseconds_label.config(foreground=color)
+            self.ampm_label.config(foreground=color)
             
         elif self.dynamic_effect == "breath":
             self.breath_phase += 0.05
@@ -356,28 +383,36 @@ class DigitalClock:
             g = int(255 * brightness)
             b = int(255 * brightness)
             color = f'#{r:02x}{g:02x}{b:02x}'
-            self.time_label.config(foreground=color)
+            self.hours_minutes_label.config(foreground=color)
+            self.seconds_label.config(foreground=color)
+            self.milliseconds_label.config(foreground=color)
+            self.ampm_label.config(foreground=color)
             
         elif self.dynamic_effect == "blink":
             if current_seconds != self.last_seconds:
                 self.seconds_blink_state = not self.seconds_blink_state
                 self.last_seconds = current_seconds
                 
-            if self.show_seconds and not self.seconds_blink_state:
-                if self.show_milliseconds:
-                    colon_pos = time_str.rfind(':')
-                    if colon_pos != -1:
-                        time_str = time_str[:colon_pos] + '  ' + time_str[colon_pos+3:]
+            if self.show_seconds:
+                if self.seconds_blink_state:
+                    self.seconds_label.config(foreground='cyan')
+                    if self.show_milliseconds:
+                        self.milliseconds_label.config(foreground='cyan')
                 else:
-                    time_str = time_str[:-3] + '  '
-                    
-        self.time_label.config(text=time_str)
+                    self.seconds_label.config(foreground='black')
+                    if self.show_milliseconds:
+                        self.milliseconds_label.config(foreground='black')
+                        
+        self.hours_minutes_label.config(text=hours_minutes_str)
+        self.seconds_label.config(text=seconds_str)
+        self.milliseconds_label.config(text=milliseconds_str)
+        self.ampm_label.config(text=ampm_str)
         
         update_interval = 100
         if self.show_milliseconds:
             update_interval = 10
             
-        self.time_label.after(update_interval, self.update_time)
+        self.hours_minutes_label.after(update_interval, self.update_time)
         
     def update_date(self):
         now = self.get_current_time()
@@ -422,7 +457,10 @@ class DigitalClock:
         
     def set_font(self, font_name):
         self.current_font = self.fonts.get(font_name, "ds-digital")
-        self.time_label.config(font=(self.current_font, 80))
+        self.hours_minutes_label.config(font=(self.current_font, 80))
+        self.seconds_label.config(font=(self.current_font, 80))
+        self.milliseconds_label.config(font=(self.current_font, 80))
+        self.ampm_label.config(font=(self.current_font, 40))
         self.date_label.config(font=(self.current_font, 20))
         self.day_label.config(font=(self.current_font, 20))
         
@@ -431,26 +469,59 @@ class DigitalClock:
         self.color_phase = 0
         self.breath_phase = 0
         if effect == "none":
-            self.time_label.config(foreground="cyan")
+            self.hours_minutes_label.config(foreground="cyan")
+            self.seconds_label.config(foreground="cyan")
+            self.milliseconds_label.config(foreground="cyan")
+            self.ampm_label.config(foreground="cyan")
             
     def set_opacity(self, opacity):
         self.opacity = opacity
         self.root.attributes('-alpha', opacity)
         
+    def exit_fullscreen(self, event=None):
+        if self.is_fullscreen:
+            self.is_fullscreen = False
+            self.root.attributes('-fullscreen', False)
+            self.hours_minutes_label.config(font=(self.current_font, 80))
+            self.seconds_label.config(font=(self.current_font, 80))
+            self.milliseconds_label.config(font=(self.current_font, 80))
+            self.ampm_label.config(font=(self.current_font, 40))
+            self.date_label.config(font=(self.current_font, 20))
+            self.day_label.config(font=(self.current_font, 20))
+            self.control_frame.pack(anchor='n', pady=10)
+            
     def show_opacity_menu(self):
-        pass
+        try:
+            self.opacity_menu = Menu(self.root, tearoff=0, bg='gray10', fg='white')
+            for opacity in [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3]:
+                self.opacity_menu.add_radiobutton(
+                    label=f"{int(opacity * 100)}%",
+                    command=lambda o=opacity: self.set_opacity(o),
+                    background='gray10',
+                    foreground='white',
+                    activebackground='gray30'
+                )
+            self.opacity_menu.post(self.root.winfo_pointerx(), self.root.winfo_pointery())
+        finally:
+            pass
         
     def toggle_fullscreen(self):
         self.is_fullscreen = not self.is_fullscreen
         self.root.attributes('-fullscreen', self.is_fullscreen)
         
         if self.is_fullscreen:
-            self.time_label.config(font=(self.current_font, 150))
+            self.hours_minutes_label.config(font=(self.current_font, 150))
+            self.seconds_label.config(font=(self.current_font, 150))
+            self.milliseconds_label.config(font=(self.current_font, 150))
+            self.ampm_label.config(font=(self.current_font, 75))
             self.date_label.config(font=(self.current_font, 40))
             self.day_label.config(font=(self.current_font, 40))
             self.control_frame.pack_forget()
         else:
-            self.time_label.config(font=(self.current_font, 80))
+            self.hours_minutes_label.config(font=(self.current_font, 80))
+            self.seconds_label.config(font=(self.current_font, 80))
+            self.milliseconds_label.config(font=(self.current_font, 80))
+            self.ampm_label.config(font=(self.current_font, 40))
             self.date_label.config(font=(self.current_font, 20))
             self.day_label.config(font=(self.current_font, 20))
             self.control_frame.pack(anchor='n', pady=10)
@@ -458,7 +529,10 @@ class DigitalClock:
     def choose_color(self):
         color_code = colorchooser.askcolor(title="选择时间颜色")
         if color_code[1]:
-            self.time_label.config(foreground=color_code[1])
+            self.hours_minutes_label.config(foreground=color_code[1])
+            self.seconds_label.config(foreground=color_code[1])
+            self.milliseconds_label.config(foreground=color_code[1])
+            self.ampm_label.config(foreground=color_code[1])
             self.date_label.config(foreground=color_code[1])
             self.day_label.config(foreground=color_code[1])
             self.dynamic_effect = "none"
